@@ -18,34 +18,42 @@ Both were produced by the `ldetect-lite` Snakemake pipelines under
 source repository; see that repo's `notes/findings/` for the full diagnostic
 writeups behind every caveat summarized in this repo's READMEs.
 
-## `compatibility/` vs `corrected/`
+## Block set naming
 
-Every population/map combination in both subdirectories is run twice, under
-two different settings:
+Both subdirectories are flat: one file set per named "block set" directly at
+the top level (e.g. `EUR_LD_blocks.bed`, `EUR_block_comparison.tsv`), plus an
+`ld_neighborhood/` directory.
+Most block sets are direct paper replications: settings chosen to match each
+original paper's own pipeline as closely as possible, including known
+bugs/quirks in the original tooling or published inputs. These are the
+numbers to look at when asking "how well does `ldetect-lite` reproduce the
+published paper's blocks?"
 
-- **`compatibility/`** — settings chosen to match each original paper's own
-  pipeline as closely as possible, including known bugs/quirks in the
-  original tooling or published inputs. These are the actual
-  replications/reproductions: the numbers to look at when asking "how well
-  does `ldetect-lite` reproduce the published paper's blocks?"
-- **`corrected/`** — `ldetect-lite`'s modern, fixed behavior instead (a
-  corrected scipy filter window, or a re-interpolated genetic map that
-  doesn't carry forward an original interpolation bug). These are not
-  intended as replications of either paper — they're what a new analysis
-  should actually use today. **If you just want LD blocks for your own
-  work, use `corrected/`, not `compatibility/`.**
-
-`macdonald2022/` additionally has a `deCODE/` directory (see its README) that
-doesn't need a compatibility/corrected split, since that block set already
-reproduces the published output almost exactly.
+Where a sibling block set exists with a `_corrected` or `_symmetric` suffix,
+it's `ldetect-lite`'s modern, fixed behavior instead on the same population
+and (mostly) the same inputs — a re-interpolated genetic map that doesn't
+carry forward an original interpolation bug, and/or the Hann filter window
+`ldetect-lite` now defaults to for new analyses (`symmetric`, which matches
+the window Berisa & Pickrell's own supplement specifies mathematically,
+rather than the `scipy-periodic` window needed to match either paper's
+actual published output). These siblings are not intended as replications of
+either paper. See each subdirectory's README for exactly which block sets
+exist and what each one isolates — `ldetect_original/` has no such sibling at
+all (there, `symmetric` is simultaneously the historically-accurate
+replication *and* the modern default, so there's nothing to contrast it
+against), while `macdonald2022/` has several, some of which now diverge
+substantially from the published blocks as a result of deliberately
+combining multiple changes at once — check the specific block set's
+description before assuming "the `_corrected` one" is what you want for your
+own analysis.
 
 ## File formats
 
-- **`*_LD_blocks.bed` / `*_raw_LD_blocks.bed`** — tab-separated, header
-  `#chr  start  stop`, one row per LD block. `_LD_blocks.bed` is the final,
-  postprocessed output (small-block merging and/or centromere-block removal,
-  where applicable); `_raw_LD_blocks.bed` is the same run's output before
-  postprocessing.
+- **`*_LD_blocks.bed`** — tab-separated, header `#chr  start  stop`, one row
+  per LD block. This is the final, postprocessed output (small-block merging
+  and/or centromere-block removal, where applicable); the pre-postprocessing
+  "raw" BED isn't published in this repository, only in the source pipeline's
+  own `results/` output.
 - **`*_block_comparison.tsv`** — per-chromosome comparison of the generated
   BED against the corresponding published reference BED. Columns:
   - `our_n` / `ref_n` — block count
@@ -56,10 +64,12 @@ reproduces the published output almost exactly.
   - `our_median_offset_kb` / `our_p90_offset_kb`, `ref_median_offset_kb` / `ref_p90_offset_kb` — nearest-boundary offset distribution, in each direction
   - `bp_jaccard` — Jaccard index over covered base pairs (block *intervals*, not just boundary points)
 - **`ld_neighborhood/<set>/chr*.svg` + `chr*.tsv`, `genomewide.svg` + `genomewide.tsv`** —
-  self-contained LD-separation sanity check (`ldetect run --generate-ld-neighborhood-plot`).
-  For every called boundary, r² is sampled within the left window, within the
-  right window, and across the boundary; a good boundary set shows lower
-  "across" LD than "left"/"right" neighborhood LD. `ld_neighborhood/published/`
+  LD-separation sanity check (`scripts/plot_ld_neighborhood_separation.py` and
+  `plot_ld_neighborhood_genomewide.py`, run against each set's final,
+  postprocessed BED). For every called boundary, r² is sampled within the
+  left window, within the right window, and across the boundary; a good
+  boundary set shows lower "across" LD than "left"/"right" neighborhood LD.
+  `ld_neighborhood/published/`
   holds the same diagnostic computed on the published reference BED, as a
   baseline for comparison.
 

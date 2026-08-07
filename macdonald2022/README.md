@@ -7,8 +7,9 @@ Reproduction of:
 > (published reference repository: [jmacdon/LDblocks_GRCh38](https://github.com/jmacdon/LDblocks_GRCh38))
 
 - **Reference panel:** 1000 Genomes GRCh38 biallelic SNV release (2018-12-03), GRCh38/hg38 coordinates.
-- **Genetic maps:** deCODE (Halldorsson et al. 2019, *Science*) for `deCODE/`;
-  pyrho (Spence & Song 2019) for `compatibility/`/`corrected/`. See
+- **Genetic maps:** deCODE (Halldorsson et al. 2019, *Science*) for
+  `EUR`/`EUR_symmetric`; pyrho (Spence & Song 2019) for
+  `pyrho_{AFR,EAS,EUR,SAS}` and their `_corrected` siblings. See
   "Recombination map provenance" below for exact sources.
 
 ## Populations
@@ -25,7 +26,7 @@ SHAPEIT/legacy ldetect for the Wen & Stephens shrinkage estimator.
 
 ## Recombination map provenance
 
-### deCODE (`deCODE/`, EUR only)
+### deCODE (`EUR`, `EUR_symmetric`)
 
 - **Original source:** Halldorsson, B. V. et al. (2019). Characterizing
   mutagenic effects of recombination through a sequence-level genetic map.
@@ -35,19 +36,32 @@ SHAPEIT/legacy ldetect for the Wen & Stephens shrinkage estimator.
 - **Used directly:** MacDonald et al.'s own already-interpolated deCODE map,
   fetched from their published data repository:
   `https://raw.githubusercontent.com/jmacdon/LDblocks_GRCh38/master/data/deCODE_interpolated_maps/`.
-  This is the file actually fed to `ldetect run --genetic-map` for `deCODE/`
-  — not a re-interpolation of the raw Science supplement.
+  This is the file actually fed to `ldetect run --genetic-map` for both `EUR`
+  and `EUR_symmetric` — not a re-interpolation of the raw Science supplement.
 - **Why not re-interpolate ourselves:** `ldetect-lite` can re-derive this map
   from the raw interval-rate source (`ldetect interpolate-maps --mode
   interval`, correcting a real off-by-one interval-anchoring bug found in
   MacDonald's own `interpolate.R` — see
   `notes/findings/macdonald2022-reproduction.md`), but using MacDonald's
-  published, already-interpolated map directly is what makes `deCODE/`
+  published, already-interpolated map directly is what makes `EUR`
   reproduce their blocks almost exactly; a re-interpolated version is not
   included as a separate track here since it isn't needed for this map (see
-  "Known divergences" above — deCODE/EUR is already near-exact).
+  "Known divergences" below — `EUR` is already near-exact). There is
+  therefore no map-interpolation `_corrected` sibling for deCODE, unlike
+  pyrho below.
+- **`EUR` vs `EUR_symmetric`:** identical inputs and map, differing only in
+  `ldetect run --filter-window` (`scipy-periodic` vs `symmetric`) — isolating
+  the Hann-window question on its own, independent of any map differences.
+  `EUR` matches MacDonald's actual published output, since their run also
+  used the genuinely periodic window (post-1.1.0 scipy). `symmetric` is
+  `ldetect-lite`'s own CLI default instead — it's the formula Berisa &
+  Pickrell's supplement specifies for the *original* LDetect algorithm, not
+  a claim about what MacDonald et al. used. `EUR_symmetric` shows what a
+  from-scratch analysis on this data would look like under that default; see
+  "Known divergences" below for how much the window choice alone moves the
+  boundaries here.
 
-### pyrho (`compatibility/` and `corrected/`, AFR/EAS/EUR/SAS)
+### pyrho (`pyrho_{AFR,EAS,EUR,SAS}` and their `_corrected` siblings)
 
 - **Original source:** Spence, J. P. & Song, Y. S. (2019). Inference and
   analysis of population-specific fine-scale recombination maps across 26
@@ -57,85 +71,98 @@ SHAPEIT/legacy ldetect for the Wen & Stephens shrinkage estimator.
   (`hg38_maps.tar.gz`, files named
   `{pop}_recombination_map_hapmap_format_hg38_chr_{chrom}.txt`; columns:
   chromosome, position, rate cM/Mb, cumulative cM).
-- **`compatibility/pyrho_{AFR,EAS,EUR,SAS}`** uses MacDonald's own published,
+- **`pyrho_{AFR,EAS,EUR,SAS}`** uses MacDonald's own published,
   already-interpolated pyrho maps directly (not the raw Zenodo source),
   fetched from
-  `https://raw.githubusercontent.com/jmacdon/LDblocks_GRCh38/master/data/pyrho_interpolated_maps/`.
-  These maps carry forward a real bug in MacDonald's own
-  `interpolate_pyhro.R` that makes them genuinely, severely non-monotonic in
-  genetic position — see "Known divergences" above and
-  `notes/findings/macdonald2022-reproduction.md` for the mechanism.
+  `https://raw.githubusercontent.com/jmacdon/LDblocks_GRCh38/master/data/pyrho_interpolated_maps/`,
+  with `--filter-window scipy-periodic`. These maps carry forward a real bug
+  in MacDonald's own `interpolate_pyhro.R` that makes them genuinely,
+  severely non-monotonic in genetic position — see "Known divergences" below
+  and `notes/findings/macdonald2022-reproduction.md` for the mechanism.
+  `scipy-periodic` matches MacDonald's actual run (post-1.1.0 scipy), so
+  this is the set that matches their published output.
   Population→source-map mapping: AFR←GWD, EAS←CHB, EUR←IBS, SAS←GIH.
-- **`corrected/pyrho_{AFR,EAS,EUR}_corrected`** re-derives the map ourselves
-  from the *raw* Zenodo hg38 rate maps above, via `ldetect interpolate-maps
-  --mode hapmap` (a direct port of the HapMap-style cumulative-cM
-  interpolation, without MacDonald's R-script bug). This produces a
-  genuinely monotonic map and is the track to use for new analyses. No
-  `pyrho_SAS_corrected` exists — see "Known issues" below.
+- **`pyrho_{AFR,EAS,EUR,SAS}_corrected`** changes *two* things at once
+  relative to its non-`_corrected` sibling, not one: it re-derives the map
+  ourselves from the *raw* Zenodo hg38 rate maps above, via `ldetect
+  interpolate-maps --mode hapmap` (a direct port of the HapMap-style
+  cumulative-cM interpolation, without MacDonald's R-script bug, producing a
+  genuinely monotonic map), **and** it uses `--filter-window symmetric`
+  instead of `scipy-periodic`. Each change alone would be a reasonable
+  "what does a from-scratch analysis look like" comparison; combined, the
+  two compound into a much larger divergence from MacDonald's published
+  blocks than either change would produce in isolation — see "Known
+  divergences" below for how large. Do not treat this set as "the
+  recommended track for new analyses" without reading that section first;
+  if you specifically want the monotonic-map fix without also changing the
+  window, you'll need to run `ldetect run` yourself with
+  `--filter-window scipy-periodic` against the `pyrho_interpolated_from_raw`
+  map (see `ldetect-lite`'s `examples/MacDonald2022/config.yaml`,
+  `pyrho_interpolation: corrected`).
 
 `ldetect-lite` also implements a `macdonald-pyrho` interpolation mode that
 deliberately *reproduces* MacDonald's R-script bug from the raw Zenodo maps,
 as a diagnostic to confirm the bug is understood correctly; it is not used
-for either `compatibility/` or `corrected/` here (both use the sources
-described above directly) and is not included in this dataset.
+for either set above (both use the sources described above directly) and is
+not included in this dataset.
 
 ## Directory structure
 
 ```
-deCODE/                                    # MacDonald's published deCODE map, EUR only — near-exact, no split needed
-  EUR_LD_blocks.bed, EUR_raw_LD_blocks.bed
-  EUR_block_comparison.tsv
-  ld_neighborhood/EUR/..., ld_neighborhood/published/EUR/...
-
-compatibility/                             # actual replication: MacDonald's published pyrho maps, bugs and all
-  pyrho_{AFR,EAS,EUR}_LD_blocks.bed
-  pyrho_{AFR,EAS,EUR}_raw_LD_blocks.bed
-  pyrho_{AFR,EAS,EUR,SAS}_block_comparison.tsv
-  ld_neighborhood/pyrho_{AFR,EAS,EUR}/..., ld_neighborhood/published/pyrho_{AFR,EAS,EUR}/...
-  pyrho_SAS_LD_blocks.bed                  # see SAS caveat below — no raw BED or ld_neighborhood for SAS
-
-corrected/                                 # modern, recommended: our own re-interpolated (monotonic) pyrho maps
-  pyrho_{AFR,EAS,EUR}_corrected_LD_blocks.bed
-  pyrho_{AFR,EAS,EUR}_corrected_raw_LD_blocks.bed
-  pyrho_{AFR,EAS,EUR}_corrected_block_comparison.tsv
-  ld_neighborhood/pyrho_{AFR,EAS,EUR}_corrected/...
+EUR_LD_blocks.bed, EUR_block_comparison.tsv                       # deCODE, scipy-periodic
+EUR_symmetric_LD_blocks.bed, EUR_symmetric_block_comparison.tsv   # deCODE, symmetric
+pyrho_{AFR,EAS,EUR,SAS}_LD_blocks.bed                             # pyrho, published map, scipy-periodic
+pyrho_{AFR,EAS,EUR,SAS}_block_comparison.tsv
+pyrho_{AFR,EAS,EUR,SAS}_corrected_LD_blocks.bed                   # pyrho, re-interpolated map + symmetric
+pyrho_{AFR,EAS,EUR,SAS}_corrected_block_comparison.tsv
+ld_neighborhood/
+  <block set>/chr*.{svg,tsv}, genomewide.{svg,tsv}   # LD-separation diagnostics on our blocks, per block set above
+  published/<block set>/...                          # same diagnostic on the published reference BED
 ```
 
-## `compatibility/` vs `corrected/` vs `deCODE/`
+`pyrho_SAS` and `pyrho_SAS_corrected` are included here even though neither
+is part of `ldetect-lite`'s default `active_block_sets` for this example —
+see "Known issues" below for why both sets' numbers should be treated as
+unreliable on top of (not instead of) the general `pyrho`/`pyrho_corrected`
+caveats above.
 
-See "Recombination map provenance" above for exactly which map file feeds
-each of these; in short:
+## Block sets at a glance
 
-- **`deCODE/`** uses MacDonald's own published, already-interpolated deCODE
-  map directly. This reproduces the published EUR/deCODE blocks essentially
-  exactly (the only structural mismatch is a single tiny leading chr7 edge
-  block, `31439-31443`, from a BED-extraction convention difference). No
-  compatibility/corrected split is needed for this map.
-- **`compatibility/`** (`pyrho_{AFR,EAS,EUR,SAS}`) is the actual pyrho
-  replication, using MacDonald's own published, already-interpolated pyrho
-  maps — genuinely, severely non-monotonic in genetic position, a real bug
-  in MacDonald's own `interpolate_pyhro.R` — which `ldetect-lite`'s
-  covariance step handles correctly (unlike original ldetect, which cannot
-  process non-monotonic maps cleanly). Use this set when asking "how well
-  does `ldetect-lite` reproduce MacDonald's published pyrho blocks?"
-- **`corrected/`** (`pyrho_{AFR,EAS,EUR}_corrected`) uses our own
-  re-interpolation of the raw pyrho rate maps, which does not reproduce
-  MacDonald's interpolation bug and so is genuinely monotonic. Not a
-  replication of the paper — this is the track to use if you just want LD
-  blocks for your own work.
+See "Recombination map provenance" above for the full detail behind each row
+and "Known divergences" below for the actual numbers.
+
+| Block set | Map | Filter window | Matches MacDonald's actual output? |
+| --- | --- | --- | --- |
+| `EUR` | deCODE (MacDonald's published, already-interpolated) | `scipy-periodic` | Yes — near-exact |
+| `EUR_symmetric` | same deCODE map as `EUR` | `symmetric` | No, by design — isolates the window choice alone |
+| `pyrho_{AFR,EAS,EUR,SAS}` | pyrho (MacDonald's published, already-interpolated, bug-carrying) | `scipy-periodic` | Yes — high concordance (SAS unreliable; see "Known issues") |
+| `pyrho_{AFR,EAS,EUR,SAS}_corrected` | pyrho (our own re-interpolation, monotonic) | `symmetric` | No, by design — two changes at once, large divergence |
+
+None of the `_symmetric`/`_corrected` sets are replications of the published
+papers. They're what `ldetect-lite` produces on this data today; read the
+caveats in "Recombination map provenance" above before treating either as
+"the recommended set for new analyses" — especially `pyrho_*_corrected`,
+whose divergence from MacDonald's published blocks is now large (see below).
 
 ## Known divergences from the published blocks
 
-Post-fix comparison summary (2026-07-28; see `ldetect-lite`'s
-`notes/findings/macdonald2022-reproduction.md` for the full investigation):
+Post-fix comparison summary for `EUR` and `pyrho_{AFR,EAS,EUR,SAS}` (2026-07-28);
+`EUR_symmetric` and the `_corrected` pyrho sets added 2026-08-06. See
+`ldetect-lite`'s `notes/findings/macdonald2022-reproduction.md` for the full
+investigation:
 
 | block set | ours | ref | mean recall | mean Jaccard | mean bp-Jaccard | worst chromosomes |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `EUR` (deCODE) | 1362 | 1361 | 1.000 | 0.999 | 1.000 | chr7 (edge-block convention only) |
+| `EUR_symmetric` | 1362 | 1361 | 0.923 | 0.857 | 1.000 | chr1 (0.752), chr6 (0.786) |
 | `pyrho_AFR` | 1582 | 1580 | 0.979 | 0.963 | 0.993 | chr13 (0.630) |
+| `pyrho_AFR_corrected` | 1582 | 1580 | **0.403** | **0.257** | 0.975 | uniformly poor on every chromosome (0.16–0.56) |
 | `pyrho_EAS` | 1115 | 1121 | 0.926 | 0.876 | 0.981 | chr4 (0.336), chr1 (0.431), chr19 (0.618) |
+| `pyrho_EAS_corrected` | 1120 | 1121 | **0.212** | **0.120** | 0.974 | uniformly poor on every chromosome (0.09–0.33) |
 | `pyrho_EUR` | 1334 | 1336 | 0.947 | 0.913 | 0.981 | chr17 (0.415), chr19 (0.477) |
+| `pyrho_EUR_corrected` | 1336 | 1336 | **0.419** | **0.272** | 0.970 | uniformly poor on every chromosome (0.19–0.59) |
 | `pyrho_SAS` | 1266 | 1267 | **0.429** | **0.276** | 0.967 | uniformly poor on every chromosome (0.31–0.61) |
+| `pyrho_SAS_corrected` | 1267 | 1267 | **0.314** | **0.190** | 0.969 | uniformly poor on every chromosome (0.18–0.44) |
 
 `pyrho_{AFR,EAS,EUR}` are high-concordance but not exact genome-wide. Three
 verified mechanisms explain most of the residual gap:
@@ -156,6 +183,23 @@ verified mechanisms explain most of the residual gap:
    directly by replaying `LocalSearch` on MacDonald's own boundary, which is
    reachable and evaluated but loses by a median margin of only ~0.02%.
 
+`EUR_symmetric` and `pyrho_*_corrected` are not attempts to match the
+published blocks — they deliberately use a different Hann filter window
+(and, for pyrho, a different map interpolation) than whatever actually
+generated the published output, so a real divergence here is expected, not a
+bug. `EUR_symmetric` isolates how much the window choice alone moves
+boundaries, holding the map fixed: a real but moderate effect (recall 0.923,
+mean Jaccard 0.857). `pyrho_*_corrected` combines that same window change
+with the re-interpolated map, and the two compound: recall drops to
+0.21–0.42 across all four populations, uniformly across nearly every
+chromosome rather than concentrated in a handful of outliers (contrast with
+`pyrho_{AFR,EAS,EUR}`'s few-weak-chromosomes pattern above). This is
+consistent with the window change dominating the map fix's effect at this
+data's breakpoint density, not with either individual change being wrong —
+but it does mean `pyrho_*_corrected` should not be read as "`pyrho_*` with
+the map bug fixed"; it changes more than that (see "pyrho" above for how to
+get the map fix in isolation).
+
 ## Known issues
 
 - **Missing SAS `Ne`.** No HapMap II-calibrated effective population size
@@ -174,25 +218,29 @@ verified mechanisms explain most of the residual gap:
   qualitatively different genome-wide-bias failure mode from the other three
   populations' handful-of-outlier-chromosomes pattern — consistent with a
   wrong LD-decay parameter rather than the map-desert/near-tie mechanisms
-  above. This is why `pyrho_SAS` has no `corrected/` counterpart and is
-  excluded from the pipeline's default active block sets.
+  above. This is unrelated to, and compounds with, `pyrho_SAS_corrected`'s
+  own much larger divergence from the window/map changes described above.
+  Both SAS sets are excluded from the pipeline's default active block sets
+  for this reason; they're included here for completeness, generated by
+  requesting them explicitly.
 
   Status: open, deprioritized pending direct confirmation from MacDonald et
-  al. of what `Ne` (if any) they actually used for AFR/EAS/SAS. `pyrho_SAS`
-  is included in `compatibility/` for completeness, but should be treated as
-  unreliable until this is resolved. See `ldetect-lite`'s
+  al. of what `Ne` (if any) they actually used for AFR/EAS/SAS. Both
+  `pyrho_SAS` and `pyrho_SAS_corrected` should be treated as unreliable until
+  this is resolved — on top of, not instead of, `pyrho_SAS_corrected`'s own
+  window/map caveats above. See `ldetect-lite`'s
   `notes/findings/macdonald2022-reproduction.md` ("`pyrho_SAS`'s `Ne`
   fallback") for the full investigation.
 
-## File naming: `raw` vs. final
+## Postprocessing
 
-`*_raw_LD_blocks.bed` is the pipeline's direct output before
-postprocessing; `*_LD_blocks.bed` applies small-block merging
-(`min_snps_per_block: 100`) and centromere-block removal (dropping any block
-overlapping a centromeric region) for the pyrho block sets. The `deCODE`
-block set disables both postprocessing steps
-(`min_snps_per_block: 0`, `remove_centromere_blocks: false`), so its `raw`
-and final BEDs are identical.
+`*_LD_blocks.bed` applies small-block merging (`min_snps_per_block: 100`)
+and centromere-block removal (dropping any block overlapping a centromeric
+region) for all `pyrho_*` block sets. `EUR` and `EUR_symmetric` disable both
+postprocessing steps (`min_snps_per_block: 0`, `remove_centromere_blocks:
+false`), so nothing is merged or dropped for those two. The pre-postprocessing
+BED isn't published in this repository; see `ldetect-lite`'s
+`examples/MacDonald2022/` if you need it.
 
 See the top-level [README](../README.md) for file-format details shared
 across both replications.

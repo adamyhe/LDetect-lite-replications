@@ -24,9 +24,6 @@ SHAPEIT/legacy ldetect for the Wen & Stephens shrinkage estimator.
 
 ## Recombination map provenance
 
-Both `compatibility/` and `corrected/` use the same genetic map — the split
-between them is only the filter-window setting (below), not the map.
-
 - **Source:** HapMap Phase II recombination maps, already interpolated to
   per-SNP genetic positions (point-sampled `position → cM` pairs) by
   [joepickrell/1000-genomes-genetic-maps](https://github.com/joepickrell/1000-genomes-genetic-maps),
@@ -42,30 +39,38 @@ between them is only the filter-window setting (below), not the map.
   `ldetect-lite`'s default `point` interpolation mode's expected input
   format).
 
-## `compatibility/` vs `corrected/`
+## Filter window: `symmetric`
 
-Both directories run the identical pipeline over identical inputs; the only
-difference is the `ldetect run --filter-window` setting.
+This replication uses `ldetect run --filter-window symmetric` — currently
+`ldetect-lite`'s own CLI default, not a special reproduction-only setting.
+Two independent lines of evidence point the same way here: Berisa &
+Pickrell's own supplement specifies the Hann window as `sin²(πn/(N-1))`,
+the denominator-`N-1` formula that is definitionally the *symmetric* (not
+periodic) window; and separately, their actual 2015 output was symmetric in
+practice regardless of what the math says, because their code asked scipy
+for a *periodic* window, but scipy 0.16.0 (contemporary at the time) had a
+defect that silently returned the *symmetric* window instead for any
+odd-length request — which this Hann-filter width always is. `symmetric`
+therefore both matches the published algorithm's own formula and
+bit-for-bit reproduces the actual 2015 output.
 
-- **`compatibility/`** (`--filter-window symmetric`) — the actual
-  replication: bit-for-bit reproduction of Berisa & Pickrell's real 2015
-  output. Their code asked scipy for a *periodic* Hann window, but scipy
-  0.16.0 (contemporary at the time) had a defect that silently returned the
-  *symmetric* window instead for any odd-length request — which this
-  Hann-filter width always is. This mode intentionally replays that bug to
-  match the published blocks as closely as possible.
-- **`corrected/`** (`--filter-window scipy-periodic`) — the modern,
-  bug-fixed periodic window (scipy ≥1.1.0), i.e. what the same original code
-  would produce on a modern scipy, and what `ldetect-lite`'s CLI defaults to
-  for new analyses. Not a replication of the 2016 paper — use this if you
-  just want LD blocks for your own work.
+An earlier revision of this replication also published a parallel
+`--filter-window scipy-periodic` "corrected" track, back when `symmetric`
+was treated as a reproduction-only compatibility shim rather than the
+mathematically correct default. That track is no longer published here: once
+the supplement's own formula confirmed `symmetric` is correct rather than
+merely a historical-reproduction artifact, a "corrected" alternative stopped
+being a meaningful thing to demonstrate for this from-scratch reproduction.
+If you want to see what the periodic window looks like on real data instead,
+see `macdonald2022/EUR` vs `macdonald2022/EUR_symmetric`, which isolate that
+same question on the deCODE/EUR data.
 
 See `ldetect-lite`'s `notes/findings/ldetect-original-reproduction.md` for
 the full root-cause writeup.
 
-## Known divergences from the published blocks (`compatibility/`)
+## Known divergences from the published blocks
 
-`compatibility/` reproduces the published `fourier_ls` blocks exactly for
+This replication reproduces the published `fourier_ls` blocks exactly for
 **ASN** (all 22 autosomes) and **AFR** (all chromosomes except chr22), and
 matches **EUR** block counts/coverage exactly but with shifted internal
 boundaries on chr8–chr12. These residual divergences are believed to stem
@@ -80,22 +85,16 @@ findings doc linked above.)
 ## Directory structure
 
 ```
-compatibility/                                # --filter-window symmetric (bug-compatible replication)
-  {EUR,AFR,ASN}_LD_blocks.bed                  # LD blocks
-  {EUR,AFR,ASN}_block_comparison.tsv           # per-chromosome comparison vs. published blocks
-  ld_neighborhood/
-    {EUR,AFR,ASN}/chr*.{svg,tsv}, genomewide.{svg,tsv}   # LD-separation diagnostics on our blocks
-    published/{EUR,AFR,ASN}/...                          # same diagnostic on the published reference BED
-
-corrected/                                    # --filter-window scipy-periodic (modern, recommended for new use)
-  {EUR,AFR,ASN}_LD_blocks.bed
-  {EUR,AFR,ASN}_block_comparison.tsv
-  ld_neighborhood/{EUR,AFR,ASN}/...
+{EUR,AFR,ASN}_LD_blocks.bed                  # LD blocks
+{EUR,AFR,ASN}_block_comparison.tsv           # per-chromosome comparison vs. published blocks
+ld_neighborhood/
+  {EUR,AFR,ASN}/chr*.{svg,tsv}, genomewide.{svg,tsv}   # LD-separation diagnostics on our blocks
+  published/{EUR,AFR,ASN}/...                          # same diagnostic on the published reference BED
 ```
 
 No small-block merging or centromere removal is applied in this replication
-(`min_snps_per_block: 0`), so there is only one BED per population/mode —
-no separate pre-postprocessing "raw" file (unlike `macdonald2022/`).
+(`min_snps_per_block: 0`), so there is only one BED per population — no
+separate pre-postprocessing "raw" file.
 
 See the top-level [README](../README.md) for file-format details shared
 across both replications.
